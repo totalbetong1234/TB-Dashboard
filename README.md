@@ -6,20 +6,25 @@ Egen fane «Dashbord» i prosjektmenyen til venstre i Trimble Connect, utenfor 3
 Gå til **Innstillinger** → **Apps & Capabilities** (Extensions) → **+ Add Custom**, og lim inn
 `https://totalbetong1234.github.io/TB-Dashboard/manifest.json`
 
-## Innhold (v0.1.0)
-- **Nøkkeltall:**
-  - Betong totalt (m³).
-  - Støpt (m³ og %).
-  - Planlagt de neste 14 dagene.
-  - Uten dato.
-- **Betong per uke:** stablede søyler for støpt og planlagt, fra 4 uker tilbake til 12 uker fram. Hold musen over en søyle for tall. Du kan legge inn en kapasitetslinje i m³/uke. Diagrammet kan også vises som tabell.
-- **Neste støp:** de 14 neste dagene, per dag, med Konstruksjons del.
-- **Fremdrift per Konstruksjons del:** støpt, planlagt og gjenstår.
-- **Milepæler:** fra Milepels dato, med antall, m³ og % støpt.
-- **Forslagskort:** Bestillinger, Bemanning mot plan og Åpne saker (ToDo/BCF). Innholdet avtales.
+## Farger (Total Betong)
+- **Oransje** – støpt (Støpe dato er passert)
+- **Blå** – planlagt støpedato (Støpe dato fram i tid)
+- **Hvit** – bare planlagt periode (Planlagt start/slutt, ingen støpedato ennå)
+- **Grå** – uten dato
+
+## Innhold (v0.2.0, testfase Jåtunparken)
+- **Nøkkeltall:** betong totalt, støpt, planlagt støpedato (med neste 14 dager) og bare planlagt periode / uten dato. Stål og isolasjon holdes utenfor, etter samme regler som TB Betong Jåtunparken.
+- **Betong per uke:** m³ etter Støpe dato. Elementer med bare planlagt periode fordeles jevnt over perioden (hvite søyler). Har kapasitetslinje og tabellvisning.
+- **Neste støp:** støpedatoer de neste 14 dagene, med konstruksjonstype.
+- **Støpt per konstruksjon:** hvor mange og hvor mye av hver type som er støpt (fundamenter, søyler, vegger, dekker …). Typen kommer fra RefCompClass, ellers fra IFC-klassen. Ukjente koder vises med koden.
+- **Mengde per PK-kode:** m³ per PK-kode, fordelt på status.
+- **Støpt per måned per PK-kode:** grunnlag for avregning. Kan lastes ned som CSV (Excel).
+- **Plan mot faktisk:** for hver planlagte periode vises m³, % støpt, siste støp og om den ble ferdig i tide.
+- **Konstruksjons del / Milepæler:** vises bare når feltene har verdier.
+- **Forslagskort:** Bestillinger, Bemanning mot plan og Åpne saker. Innholdet avtales.
 
 ## Data
-Tallene kommer fra **TB Planlegging** (3D-panelet). Det lagrer et øyeblikksbilde i nettleseren hver gang det leser eller lagrer.
+Tallene kommer fra **TB Planlegging v1.3** (3D-panelet). Det lagrer et øyeblikksbilde per prosjekt i nettleseren hver gang det leser eller lagrer.
 - Åpne TB Planlegging i 3D-visningen minst én gang, i samme nettleser og samme prosjekt. Trykk deretter **Oppdater** i dashbordet.
 - Finnes det ikke noe øyeblikksbilde, viser dashbordet tydelig merkede **eksempeldata**.
 
@@ -27,3 +32,4 @@ Ingen data sendes ut av Trimble Connect.
 
 ## Versjoner
 - v0.1.0 – første forslag.
+- v0.2.0 – Total Betong-farger, støpt per konstruksjon, mengde per PK-kode, støpt per måned per PK-kode (CSV), plan mot faktisk. Krever TB Planlegging v1.3.
