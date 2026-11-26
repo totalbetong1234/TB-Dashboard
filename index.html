@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TB Dashbord</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
+</head>
+<body>
+  <header>
+    <img src="icon.svg" alt="">
+    <div>
+      <h1 id="title">TB Dashbord</h1>
+      <div class="sub" id="sub">Kobler til Trimble Connect …</div>
+    </div>
+    <span class="badge" id="srcBadge">Eksempeldata</span>
+    <div class="spacer"></div>
+    <button id="reload" title="Les dataene på nytt">Oppdater</button>
+  </header>
+  <div class="notice" id="notice" hidden></div>
+
+  <div class="grid">
+    <!-- Nøkkeltall -->
+    <section class="card kpi span3"><div class="lab">Betong totalt</div><div class="val" id="kTotal">–</div><div class="foot" id="kTotalF"></div></section>
+    <section class="card kpi span3"><div class="lab">Støpt</div><div class="val" id="kCast">–</div><div class="foot" id="kCastF"></div></section>
+    <section class="card kpi span3"><div class="lab">Planlagt neste 14 dager</div><div class="val" id="kNext">–</div><div class="foot" id="kNextF"></div></section>
+    <section class="card kpi span3"><div class="lab">Uten dato</div><div class="val" id="kNone">–</div><div class="foot" id="kNoneF"></div></section>
+
+    <!-- Uker -->
+    <section class="card span8">
+      <h2>Betong per uke</h2>
+      <div class="desc">m³ etter Støpe dato (ellers Planlagt støpt), fordelt på status. 4 uker tilbake og 12 uker fram.</div>
+      <div class="tools">
+        <div class="legend" id="wkLegend" style="margin:0"></div>
+        <div class="spacer"></div>
+        <label>Kapasitet m³/uke <input type="number" id="cap" min="0" step="10" placeholder="–"></label>
+      </div>
+      <div class="chartwrap" id="wkWrap"></div>
+      <details><summary>Vis som tabell</summary><div id="wkTable"></div></details>
+    </section>
+
+    <!-- Neste støp -->
+    <section class="card span4">
+      <h2>Neste støp</h2>
+      <div class="desc">Kommende 14 dager, per dag.</div>
+      <div id="nextList"></div>
+    </section>
+
+    <!-- Per Konstruksjons del -->
+    <section class="card span6">
+      <h2>Fremdrift per Konstruksjons del</h2>
+      <div class="desc">Andel av m³ som er støpt, planlagt og gjenstår.</div>
+      <div class="legend" id="delLegend"></div>
+      <div id="delList"></div>
+    </section>
+
+    <!-- Milepæler -->
+    <section class="card span6">
+      <h2>Milepæler</h2>
+      <div class="desc">Fra «Milepels dato»: antall, m³ og hvor mye som er støpt.</div>
+      <div id="msList"></div>
+    </section>
+
+    <!-- Forslag til flere kort -->
+    <section class="card span4"><h2>Bestillinger</h2><div class="desc">Forslag – innhold avtales</div><div class="placeholder">Betong og armering bestilt mot behov per uke</div></section>
+    <section class="card span4"><h2>Bemanning mot plan</h2><div class="desc">Forslag – innhold avtales</div><div class="placeholder">Timer/mannskap per uke mot m³ som skal støpes</div></section>
+    <section class="card span4"><h2>Åpne saker</h2><div class="desc">Forslag – innhold avtales</div><div class="placeholder">ToDo og BCF-saker i prosjektet</div></section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
