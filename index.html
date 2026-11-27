@@ -15,7 +15,7 @@
       <div class="sub" id="sub">Kobler til Trimble Connect …</div>
     </div>
     <span class="badge" id="srcBadge">Eksempeldata</span>
-    <span class="sub">v0.2.0</span>
+    <span class="sub">v0.3.0</span>
     <div class="spacer"></div>
     <button id="reload" title="Les dataene på nytt">Oppdater</button>
   </header>
@@ -26,7 +26,7 @@
     <section class="card kpi span3"><div class="lab">Betong totalt</div><div class="val" id="kTotal">–</div><div class="foot" id="kTotalF"></div></section>
     <section class="card kpi span3"><div class="lab">Støpt</div><div class="val" id="kCast">–</div><div class="foot" id="kCastF"></div></section>
     <section class="card kpi span3"><div class="lab">Planlagt støpedato</div><div class="val" id="kPlan">–</div><div class="foot" id="kPlanF"></div></section>
-    <section class="card kpi span3"><div class="lab">Bare planlagt periode</div><div class="val" id="kPer">–</div><div class="foot" id="kPerF"></div></section>
+    <section class="card kpi span3"><div class="lab" id="kPerL">Bare planlagt periode</div><div class="val" id="kPer">–</div><div class="foot" id="kPerF"></div></section>
 
     <!-- Uker -->
     <section class="card span8">
@@ -67,15 +67,19 @@
     <!-- Avregning -->
     <section class="card span12">
       <h2>Støpt per måned per PK-kode</h2>
-      <div class="desc">m³ etter måneden i Støpe dato – grunnlag for avregning.</div>
-      <div class="tools" style="margin-bottom:6px"><div class="spacer"></div><button id="csvBtn">Last ned CSV</button></div>
+      <div class="desc" id="monthDesc">m³ per måned – grunnlag for avregning.</div>
+      <div class="tools" style="margin-bottom:6px">
+        <label>Måned etter <select id="monthBasis"><option value="bill">Avregning</option><option value="cast">Støpe dato</option></select></label>
+        <span id="monthNote"></span>
+        <div class="spacer"></div><button id="csvBtn">Last ned CSV</button>
+      </div>
       <div id="monthTable"></div>
     </section>
 
     <!-- Plan mot faktisk -->
-    <section class="card span12">
+    <section class="card span12" id="pvaCard" hidden>
       <h2>Plan mot faktisk</h2>
-      <div class="desc">Planlagt start/slutt (temp-TB Planlegging) mot faktisk Støpe dato, per planlagt periode.</div>
+      <div class="desc">Planlagt start/slutt mot faktisk Støpe dato, per planlagt periode. Vises når prosjektet har planlagte datoer.</div>
       <div id="pvaList"></div>
     </section>
 

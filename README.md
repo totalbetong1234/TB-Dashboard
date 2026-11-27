@@ -32,4 +32,7 @@ Ingen data sendes ut av Trimble Connect.
 
 ## Versjoner
 - v0.1.0 – første forslag.
+- v0.3.0 – bruker bare settene prosjektet allerede har.
+  - «Støpt per måned per PK-kode» kan vises etter feltet **Avregning** (standard når feltet finnes) eller etter Støpe dato. Avregning tåler månedsnavn som «Feb 26» og «27 Januar».
+  - «Plan mot faktisk» og det hvite feltet for planlagt periode vises bare når prosjektet har planlagte datoer. Ellers viser det fjerde nøkkeltallet «Uten støpedato».
 - v0.2.0 – Total Betong-farger, støpt per konstruksjon, mengde per PK-kode, støpt per måned per PK-kode (CSV), plan mot faktisk. Krever TB Planlegging v1.3.

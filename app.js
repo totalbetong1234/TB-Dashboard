@@ -1,5 +1,5 @@
-// TB Dashbord v0.2.0 – Trimble Connect prosjekt-extension (egen fane i prosjektmenyen), Total Betong.
-// Testfase Jåtunparken: m³ fra modellen, Støpe dato og PK-koder fra eksisterende sett, Planlagt start/slutt fra «temp-TB Planlegging».
+// TB Dashbord v0.3.0 – Trimble Connect prosjekt-extension (egen fane i prosjektmenyen), Total Betong.
+// Jåtunparken: bare eksisterende sett – m³ fra modellen, Støpe dato, Avregning og PK-koder. Ingen nye sett.
 // Tallene kommer fra øyeblikksbildet TB Planlegging lagrer i nettleseren (samme github.io-adresse), per prosjekt.
 // Finnes det ikke, vises tydelig merkede eksempeldata. Ingen data sendes ut av Trimble Connect.
 
@@ -40,7 +40,7 @@ const DAYS = ["søn", "man", "tir", "ons", "tor", "fre", "lør"];
 const MONTHS = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
 const NONE = "(tom)";
 
-let api = null, project = null, rows = [], source = "demo", excluded = { n: 0, vol: 0 }, hasTypes = true;
+let api = null, project = null, rows = [], source = "demo", excluded = { n: 0, vol: 0 }, hasTypes = true, hasBilling = false;
 
 // ---------- datoer ----------
 function parseDate(v) {
@@ -83,6 +83,20 @@ function typeOf(r) {
   const h = IFC_TYPES.find(([re]) => re.test(cls));
   return h ? h[1] : cls.replace(/^Ifc/i, "");
 }
+// Avregning -> «ÅÅÅÅ-MM». Tåler dato og månedsnavn som i Jåtun: «Feb 26», «Mars 26», «27 Januar».
+const MONTH_RE = [/^jan/, /^feb/, /^mar/, /^apr/, /^mai|^may/, /^jun/, /^jul/, /^aug/, /^sep/, /^okt|^oct/, /^nov/, /^des|^dec/];
+function billMonth(v) {
+  if (v === undefined || v === null || String(v).trim() === "") return null;
+  const s = String(v).trim().toLowerCase();
+  const m = /^([a-zæøå]+)\.?\s*(\d{2,4})$/.exec(s) || /^(\d{2,4})\s*([a-zæøå]+)$/.exec(s);
+  if (m) {
+    const [name, yr] = /^\d/.test(m[1]) ? [m[2], m[1]] : [m[1], m[2]];
+    const mi = MONTH_RE.findIndex((re) => re.test(name));
+    if (mi >= 0) return `${yr.length === 2 ? "20" + yr : yr}-${pad(mi + 1)}`;
+  }
+  const d = parseDate(v);
+  return d ? monthKey(d) : null;
+}
 const notConcrete = (r) => NOISE_TYPE.test(r.t || "") || STEEL.test(r.m || "") || STEEL_PROFILE.test(r.t || "");
 const txt = (v) => (v === undefined || v === null || String(v).trim() === "" ? NONE : String(v).trim());
 
@@ -90,7 +104,9 @@ function fromSnapshot(s) {
   const role = (r) => (s.fields || []).find((f) => f.role === r);
   const fd = role("del"), fm = role("milestone"), fc = role("cast"), fs = role("planStart"), fe = role("planEnd");
   // PK: egen rolle fra TB Planlegging v1.3, ellers navnet
-  const fpk = role("pk") || (s.fields || []).find((f) => /\bpk\b|pk[\s_-]*(kode|koder)/i.test(f.label));
+  const fpk = role("pk") || (s.fields || []).find((f) => /\bpk\b|pk[\s_-]*(kode|koder)|produksjons\s*kode/i.test(f.label));
+  const fbill = role("billing") || (s.fields || []).find((f) => /avregning/i.test(f.label));
+  hasBilling = !!fbill;
   hasTypes = (s.rows || []).some((r) => r.c !== undefined || r.r !== undefined);
   excluded = { n: 0, vol: 0 };
   const out = [];
@@ -103,6 +119,7 @@ function fromSnapshot(s) {
     out.push({
       vol: r.vol, type: hasTypes ? typeOf(r) : "Uten type", pk: fpk ? txt(v[fpk.fk]) : NONE, del: fd ? txt(v[fd.fk]) : NONE,
       ms: fm ? parseDate(v[fm.fk]) : null, cast, pStart, pEnd, status: statusOf(cast, pStart, pEnd),
+      bill: fbill ? billMonth(v[fbill.fk]) : null,
     });
   }
   return out;
@@ -124,7 +141,8 @@ function demoRows() {
       out.push({ vol, type, pk: `PK ${pad(1 + (i % 4))}`, del: `Etasje ${et}`, ms: null, cast, pStart: hasPlan ? pStart : null, pEnd: hasPlan ? pEnd : null, status: statusOf(cast, hasPlan ? pStart : null, hasPlan ? pEnd : null) });
     }
   }
-  excluded = { n: 0, vol: 0 }; hasTypes = true;
+  for (const r of out) r.bill = r.cast && r.status === "stopt" ? monthKey(addDays(r.cast, 10)) : null; // eksempel: avregnet måneden etter
+  excluded = { n: 0, vol: 0 }; hasTypes = true; hasBilling = true;
   return out;
 }
 function cacheGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (_) { return null; } }
@@ -140,7 +158,6 @@ function loadData() {
     const at = new Date(s.savedAt);
     el("sub").textContent = `${project && project.name ? project.name + " · " : ""}Tall fra TB Planlegging ${fmtDate(at)} kl. ${pad(at.getHours())}:${pad(at.getMinutes())}`;
     if (!hasTypes) notes.push("Konstruksjonstyper mangler: åpne <b>TB Planlegging v1.3</b> i 3D-visningen og trykk «Oppdater verdier».");
-    if (!rows.some((r) => r.pStart || r.pEnd)) notes.push("Ingen Planlagt start/slutt ennå. Legg dem inn per etasje i <b>TB Planlegging</b> (settet «temp-TB Planlegging»).");
   } else {
     source = "demo"; rows = demoRows();
     notes.push(s && s.rows && s.rows.length
@@ -179,8 +196,15 @@ function renderKpis() {
   el("kCastF").innerHTML = `${swatch(SCOL.stopt)}${cast.length} elementer`;
   el("kPlan").innerHTML = `${nf0.format(sum(pl))} <small>m³</small>`;
   el("kPlanF").innerHTML = `${swatch(SCOL.planlagt)}${nf0.format(sum(next))} m³ neste 14 dager`;
-  el("kPer").innerHTML = `${nf0.format(sum(per))} <small>m³</small>`;
-  el("kPerF").innerHTML = `${swatch(SCOL.periode)}bare periode · ${swatch(SCOL.gjenstar)}${nf0.format(sum(none))} m³ uten dato`;
+  if (per.length) {
+    el("kPerL").textContent = "Bare planlagt periode";
+    el("kPer").innerHTML = `${nf0.format(sum(per))} <small>m³</small>`;
+    el("kPerF").innerHTML = `${swatch(SCOL.periode)}bare periode · ${swatch(SCOL.gjenstar)}${nf0.format(sum(none))} m³ uten dato`;
+  } else { // prosjekt uten planlagte perioder (f.eks. Jåtunparken)
+    el("kPerL").textContent = "Uten støpedato";
+    el("kPer").innerHTML = `${nf0.format(sum(none))} <small>m³ · ${pct(sum(none))} %</small>`;
+    el("kPerF").innerHTML = `${swatch(SCOL.gjenstar)}${none.length} elementer`;
+  }
 }
 
 // ---------- uker ----------
@@ -310,19 +334,36 @@ function renderPk() {
 // ---------- støpt per måned per PK (grunnlag for avregning) ----------
 let monthTable = null;
 function renderMonths() {
-  const cast = rows.filter((r) => r.status === "stopt");
+  // Grunnlag: feltet Avregning (måned) hvis prosjektet har det, ellers måneden i Støpe dato
+  const sel = el("monthBasis");
+  sel.querySelector('option[value="bill"]').disabled = !hasBilling;
+  if (!hasBilling) sel.value = "cast";
+  else if (!sel.dataset.touched) sel.value = "bill";
+  const byBill = sel.value === "bill";
+  const monthOf = (r) => (byBill ? r.bill : monthKey(r.cast));
+  const cast = byBill ? rows.filter((r) => r.bill) : rows.filter((r) => r.status === "stopt");
+  el("monthDesc").textContent = byBill
+    ? "m³ etter feltet Avregning – grunnlag for avregning."
+    : "m³ etter måneden i Støpe dato – grunnlag for avregning.";
+  const missing = byBill ? rows.filter((r) => r.status === "stopt" && !r.bill) : [];
+  el("monthNote").textContent = missing.length ? `${nf1.format(sum(missing))} m³ (${missing.length} stk) er støpt, men har ikke Avregning.` : "";
   const pks = [...new Set(cast.map((r) => r.pk))].sort((a, b) => (a === NONE) - (b === NONE) || natural(a, b));
-  const months = [...new Set(cast.map((r) => monthKey(r.cast)))].sort().reverse();
+  const months = [...new Set(cast.map(monthOf))].sort().reverse();
   const cell = new Map();
-  for (const r of cast) { const k = monthKey(r.cast) + "|" + r.pk; cell.set(k, (cell.get(k) || 0) + r.vol); }
+  for (const r of cast) { const k = monthOf(r) + "|" + r.pk; cell.set(k, (cell.get(k) || 0) + r.vol); }
   monthTable = { pks, months, cell };
-  if (!months.length) { el("monthTable").innerHTML = `<div class="empty">Ingenting støpt ennå.</div>`; return; }
+  if (!months.length) { el("monthTable").innerHTML = `<div class="empty">${byBill ? "Ingen elementer har Avregning ennå." : "Ingenting støpt ennå."}</div>`; return; }
   const pkName = (p) => (p === NONE ? "Uten PK" : p);
   const colSum = (p) => months.reduce((a, m) => a + (cell.get(m + "|" + p) || 0), 0);
   el("monthTable").innerHTML = `<div class="tscroll"><table><tr><th>Måned</th>${pks.map((p) => `<th class="num">${esc(pkName(p))}</th>`).join("")}<th class="num">Sum m³</th></tr>` +
     months.map((m) => `<tr><td>${monthName(m)}</td>${pks.map((p) => { const v = cell.get(m + "|" + p) || 0; return `<td class="num">${v ? nf1.format(v) : "–"}</td>`; }).join("")}` +
       `<td class="num"><b>${nf1.format(pks.reduce((a, p) => a + (cell.get(m + "|" + p) || 0), 0))}</b></td></tr>`).join("") +
     `<tr class="sum"><td>Sum</td>${pks.map((p) => `<td class="num">${nf1.format(colSum(p))}</td>`).join("")}<td class="num">${nf1.format(sum(cast))}</td></tr></table></div>`;
+}
+function renderPvaCard() {
+  const has = rows.some((r) => r.pStart || r.pEnd);
+  el("pvaCard").hidden = !has; // vises når prosjektet har planlagt start/slutt
+  if (has) renderPlanVsActual();
 }
 function downloadMonthsCsv() {
   if (!monthTable || !monthTable.months.length) return;
@@ -392,7 +433,7 @@ function renderMilestones() {
 
 function renderAll() {
   loadData();
-  renderKpis(); renderWeeks(); renderNext(); renderTypes(); renderPk(); renderMonths(); renderPlanVsActual(); renderDel(); renderMilestones();
+  renderKpis(); renderWeeks(); renderNext(); renderTypes(); renderPk(); renderMonths(); renderPvaCard(); renderDel(); renderMilestones();
 }
 
 // ---------- oppstart ----------
@@ -401,6 +442,7 @@ async function init() {
   el("cap").addEventListener("input", () => { try { localStorage.setItem("tbd:cap", el("cap").value); } catch (_) { /* ingen lagring */ } renderWeeks(); });
   el("reload").addEventListener("click", renderAll);
   el("csvBtn").addEventListener("click", downloadMonthsCsv);
+  el("monthBasis").addEventListener("change", () => { el("monthBasis").dataset.touched = "1"; renderMonths(); });
   if (typeof TrimbleConnectWorkspace !== "undefined" && window.parent !== window) {
     try {
       api = await TrimbleConnectWorkspace.connect(window.parent, (event) => {
