@@ -107,7 +107,7 @@ function fromSnapshot(s) {
   const fpk = role("pk") || (s.fields || []).find((f) => /\bpk\b|pk[\s_-]*(kode|koder)|produksjons\s*kode/i.test(f.label));
   const fbill = role("billing") || (s.fields || []).find((f) => /avregning/i.test(f.label));
   hasBilling = !!fbill;
-  hasTypes = (s.rows || []).some((r) => r.c !== undefined || r.r !== undefined);
+  hasTypes = (s.v || 0) >= 3 || (s.rows || []).some((r) => r.c !== undefined || r.r !== undefined);
   excluded = { n: 0, vol: 0 };
   const out = [];
   for (const r of s.rows || []) {
@@ -147,13 +147,47 @@ function demoRows() {
 }
 function cacheGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (_) { return null; } }
 
+// Alle øyeblikksbilder TB Planlegging har lagret i denne nettleseren
+function snapshotKeys() {
+  try { return Object.keys(localStorage).filter((k) => /^tcp1:snapshot(:|$)/.test(k)); } catch (_) { return []; }
+}
+function findSnapshot() {
+  const pid = project && project.id, pname = project && project.name;
+  let s = (pid && cacheGet("tcp1:snapshot:" + pid)) || null;
+  if (s) return s;
+  // Reserve: samme prosjektnavn (hvis id-formatet skulle avvike mellom 3D-visningen og prosjektmenyen)
+  if (pname) for (const k of snapshotKeys()) { const x = cacheGet(k); if (x && x.projectName && x.projectName === pname) return x; }
+  return cacheGet("tcp1:snapshot");
+}
+function renderDiag() {
+  const lines = [];
+  let total = 0, tb = 0;
+  try { for (const k of Object.keys(localStorage)) { const n = (localStorage.getItem(k) || "").length; total += n; if (/^(tc|tb)/.test(k)) tb += n; } } catch (e) { lines.push("Nettleserlageret kan ikke leses: " + (e.message || e)); }
+  lines.push(`Dashbordet ser prosjekt: ${project ? `${project.name || "?"} (id ${project.id || "?"})` : "ingen prosjektinfo (åpnet utenfor Trimble?)"}`);
+  const keys = snapshotKeys();
+  if (!keys.length) {
+    lines.push("Fant INGEN tall fra TB Planlegging i denne nettleseren.");
+    lines.push("→ Står det «Dashbord-tall lagret» i TB Planlegging (under «Oppdater verdier»), holder nettleseren 3D-visningen og prosjektmenyen adskilt. Send dette til Claude.");
+    lines.push("→ Står det «kunne IKKE lagres», er lageret fullt.");
+  } else {
+    lines.push("Lagrede tall fra TB Planlegging:");
+    for (const k of keys) {
+      const x = cacheGet(k) || {};
+      const at = x.savedAt ? new Date(x.savedAt) : null;
+      lines.push(`  • ${x.projectName || "?"} (id ${x.projectId || "–"}) · ${(x.rows || []).length} elementer · format v${x.v || 1} · ${at ? fmtDate(at) + " kl. " + pad(at.getHours()) + ":" + pad(at.getMinutes()) : "?"} · ${Math.round((localStorage.getItem(k) || "").length / 1024)} kB`);
+    }
+  }
+  lines.push(`Lager brukt: ${Math.round(total / 1024)} kB totalt, ${Math.round(tb / 1024)} kB av TB-panelene (grense ca. 5 000 kB).`);
+  el("diagOut").textContent = lines.join("\n");
+}
+
 function loadData() {
   const pid = project && project.id;
-  const s = (pid && cacheGet("tcp1:snapshot:" + pid)) || cacheGet("tcp1:snapshot");
+  const s = findSnapshot();
   const notice = el("notice");
   notice.hidden = true;
   const notes = [];
-  if (s && s.rows && s.rows.length && !(pid && s.projectId && s.projectId !== pid)) {
+  if (s && s.rows && s.rows.length && !(pid && s.projectId && s.projectId !== pid && s.projectName !== (project && project.name))) {
     source = "live"; rows = fromSnapshot(s);
     const at = new Date(s.savedAt);
     el("sub").textContent = `${project && project.name ? project.name + " · " : ""}Tall fra TB Planlegging ${fmtDate(at)} kl. ${pad(at.getHours())}:${pad(at.getMinutes())}`;
@@ -162,7 +196,8 @@ function loadData() {
     source = "demo"; rows = demoRows();
     notes.push(s && s.rows && s.rows.length
       ? `Lagrede tall gjelder et annet prosjekt (${esc(s.projectName || s.projectId)}). Åpne <b>TB Planlegging</b> i 3D-visningen i dette prosjektet. Viser <b>eksempeldata</b>.`
-      : `Ingen tall fra modellen ennå. Åpne <b>TB Planlegging</b> i 3D-visningen én gang (samme nettleser), og trykk «Oppdater» her. Til da vises <b>eksempeldata</b>.`);
+      : `Ingen tall fra modellen ennå. Åpne <b>TB Planlegging</b> i 3D-visningen én gang (samme nettleser), og trykk «Oppdater» her. Til da vises <b>eksempeldata</b>. Se <b>Diagnose</b> nederst hvis det ikke hjelper.`);
+    try { el("diagBox").open = true; } catch (_) { /* valgfritt */ }
     el("sub").textContent = `${project && project.name ? project.name + " · " : ""}Eksempeldata – ikke prosjektets tall`;
   }
   if (notes.length) { notice.hidden = false; notice.innerHTML = notes.join("<br>"); }
@@ -434,6 +469,7 @@ function renderMilestones() {
 function renderAll() {
   loadData();
   renderKpis(); renderWeeks(); renderNext(); renderTypes(); renderPk(); renderMonths(); renderPvaCard(); renderDel(); renderMilestones();
+  renderDiag();
 }
 
 // ---------- oppstart ----------

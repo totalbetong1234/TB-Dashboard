@@ -15,7 +15,7 @@
       <div class="sub" id="sub">Kobler til Trimble Connect …</div>
     </div>
     <span class="badge" id="srcBadge">Eksempeldata</span>
-    <span class="sub">v0.3.0</span>
+    <span class="sub">v0.3.1</span>
     <div class="spacer"></div>
     <button id="reload" title="Les dataene på nytt">Oppdater</button>
   </header>
@@ -100,6 +100,10 @@
     <section class="card span4"><h2>Bestillinger</h2><div class="desc">Forslag – innhold avtales</div><div class="placeholder">Betong og armering bestilt mot behov per uke</div></section>
     <section class="card span4"><h2>Bemanning mot plan</h2><div class="desc">Forslag – innhold avtales</div><div class="placeholder">Timer/mannskap per uke mot m³ som skal støpes</div></section>
     <section class="card span4"><h2>Åpne saker</h2><div class="desc">Forslag – innhold avtales</div><div class="placeholder">ToDo og BCF-saker i prosjektet</div></section>
+
+    <section class="card span12">
+      <details id="diagBox"><summary>Diagnose – hvor kommer tallene fra?</summary><pre class="diag" id="diagOut"></pre></details>
+    </section>
   </div>
 
   <script src="app.js"></script>
