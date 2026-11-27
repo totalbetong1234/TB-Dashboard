@@ -1,4 +1,4 @@
-// TB Dashbord v0.3.0 – Trimble Connect prosjekt-extension (egen fane i prosjektmenyen), Total Betong.
+// TB Dashbord v0.4.0 – Trimble Connect prosjekt-extension (egen fane i prosjektmenyen), Total Betong.
 // Jåtunparken: bare eksisterende sett – m³ fra modellen, Støpe dato, Avregning og PK-koder. Ingen nye sett.
 // Tallene kommer fra øyeblikksbildet TB Planlegging lagrer i nettleseren (samme github.io-adresse), per prosjekt.
 // Finnes det ikke, vises tydelig merkede eksempeldata. Ingen data sendes ut av Trimble Connect.
@@ -41,6 +41,7 @@ const MONTHS = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "
 const NONE = "(tom)";
 
 let api = null, project = null, rows = [], source = "demo", excluded = { n: 0, vol: 0 }, hasTypes = true, hasBilling = false;
+let weekData = null, snapInfo = null; // til eksport
 
 // ---------- datoer ----------
 function parseDate(v) {
@@ -119,7 +120,7 @@ function fromSnapshot(s) {
     out.push({
       vol: r.vol, type: hasTypes ? typeOf(r) : "Uten type", pk: fpk ? txt(v[fpk.fk]) : NONE, del: fd ? txt(v[fd.fk]) : NONE,
       ms: fm ? parseDate(v[fm.fk]) : null, cast, pStart, pEnd, status: statusOf(cast, pStart, pEnd),
-      bill: fbill ? billMonth(v[fbill.fk]) : null,
+      bill: fbill ? billMonth(v[fbill.fk]) : null, billRaw: fbill ? txt(v[fbill.fk]) : NONE, tname: r.t || "",
     });
   }
   return out;
@@ -188,12 +189,12 @@ function loadData() {
   notice.hidden = true;
   const notes = [];
   if (s && s.rows && s.rows.length && !(pid && s.projectId && s.projectId !== pid && s.projectName !== (project && project.name))) {
-    source = "live"; rows = fromSnapshot(s);
+    source = "live"; rows = fromSnapshot(s); snapInfo = { savedAt: s.savedAt, projectName: s.projectName };
     const at = new Date(s.savedAt);
     el("sub").textContent = `${project && project.name ? project.name + " · " : ""}Tall fra TB Planlegging ${fmtDate(at)} kl. ${pad(at.getHours())}:${pad(at.getMinutes())}`;
     if (!hasTypes) notes.push("Konstruksjonstyper mangler: åpne <b>TB Planlegging v1.3</b> i 3D-visningen og trykk «Oppdater verdier».");
   } else {
-    source = "demo"; rows = demoRows();
+    source = "demo"; rows = demoRows(); snapInfo = null;
     notes.push(s && s.rows && s.rows.length
       ? `Lagrede tall gjelder et annet prosjekt (${esc(s.projectName || s.projectId)}). Åpne <b>TB Planlegging</b> i 3D-visningen i dette prosjektet. Viser <b>eksempeldata</b>.`
       : `Ingen tall fra modellen ennå. Åpne <b>TB Planlegging</b> i 3D-visningen én gang (samme nettleser), og trykk «Oppdater» her. Til da vises <b>eksempeldata</b>. Se <b>Diagnose</b> nederst hvis det ikke hjelper.`);
@@ -264,6 +265,7 @@ function renderWeeks() {
       }
     }
   }
+  weekData = { weeks, outside };
   const cap = Number(el("cap").value) || 0;
   el("wkLegend").innerHTML = legendHtml(["stopt", "planlagt", "periode"], cap > 0);
   const keys = ["stopt", "planlagt", "periode"];
@@ -472,12 +474,141 @@ function renderAll() {
   renderDiag();
 }
 
+// ---------- eksport: Excel og PDF ----------
+// Bibliotekene hentes først når knappen trykkes (cdnjs, faste versjoner).
+const LIBS = {
+  xlsx: "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
+  h2c: "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",
+  jspdf: "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
+};
+const loaded = {};
+function loadScript(url) {
+  if (!loaded[url]) loaded[url] = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = url; s.onload = res; s.onerror = () => { delete loaded[url]; rej(new Error("Fikk ikke lastet " + url.split("/").slice(-3, -1).join(" "))); };
+    document.head.appendChild(s);
+  });
+  return loaded[url];
+}
+function exportBase() {
+  const name = (project && project.name) || (snapInfo && snapInfo.projectName) || "Prosjekt";
+  const d = new Date();
+  return `${name}_Dashbord_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}${source === "demo" ? "_EKSEMPELDATA" : ""}`.replace(/[\\/:*?"<>|]/g, "");
+}
+function setExportInfo(t) { el("exportInfo").textContent = t; }
+const r1 = (v) => Math.round(v * 10) / 10;
+const xDate = (d) => (d ? fmtDate(d) : "");
+
+// Tabeller som rader (første rad = overskrift) – brukes av Excel
+function exportSheets() {
+  const now = new Date(), tot = sum(rows), t = TODAY();
+  const by = (k) => rows.filter((r) => r.status === k);
+  const pct = (v) => (tot > 0 ? Math.round((v / tot) * 1000) / 10 : 0);
+  const sheets = [];
+  sheets.push(["Oppsummering", [
+    ["TB Dashbord – rapport"], [],
+    ["Prosjekt", (project && project.name) || (snapInfo && snapInfo.projectName) || ""],
+    ["Eksportert", `${fmtDate(now)} kl. ${pad(now.getHours())}:${pad(now.getMinutes())}`],
+    ["Tall fra", source === "live" && snapInfo ? `TB Planlegging ${fmtDate(new Date(snapInfo.savedAt))} kl. ${pad(new Date(snapInfo.savedAt).getHours())}:${pad(new Date(snapInfo.savedAt).getMinutes())}` : "EKSEMPELDATA – ikke prosjektets tall"],
+    [],
+    ["Nøkkeltall", "m³", "%", "Stk"],
+    ["Betong totalt", r1(tot), 100, rows.length],
+    ["Støpt", r1(sum(by("stopt"))), pct(sum(by("stopt"))), by("stopt").length],
+    ["Planlagt støpedato", r1(sum(by("planlagt"))), pct(sum(by("planlagt"))), by("planlagt").length],
+    ["Bare planlagt periode", r1(sum(by("periode"))), pct(sum(by("periode"))), by("periode").length],
+    ["Uten dato", r1(sum(by("gjenstar"))), pct(sum(by("gjenstar"))), by("gjenstar").length],
+    ...(excluded.n ? [["Holdt utenfor (stål/isolasjon)", r1(excluded.vol), "", excluded.n]] : []),
+    [], ["Støpt = Støpe dato til og med i dag. Planlagt støpedato = Støpe dato fram i tid. Stål og isolasjon er ikke med i betongtallene."],
+  ]]);
+  if (weekData) sheets.push(["Per uke", [
+    ["Uke", "År", "Fra (mandag)", "Støpt m³", "Planlagt støpedato m³", "Planlagt periode m³", "Sum m³"],
+    ...weekData.weeks.map((w) => [w.w, w.y, xDate(w.mon), r1(w.v.stopt), r1(w.v.planlagt), r1(w.v.periode), r1(w.v.stopt + w.v.planlagt + w.v.periode)]),
+  ]]);
+  const statRow = (name, rs) => {
+    const s = (k) => rs.filter((r) => r.status === k);
+    return [name, rs.length, s("stopt").length, r1(sum(rs)), r1(sum(s("stopt"))), r1(sum(s("planlagt"))), r1(sum(s("periode"))), r1(sum(s("gjenstar"))), sum(rs) > 0 ? Math.round((sum(s("stopt")) / sum(rs)) * 1000) / 10 : 0];
+  };
+  const head = (first) => [first, "Stk totalt", "Stk støpt", "m³ totalt", "m³ støpt", "m³ planlagt støpedato", "m³ planlagt periode", "m³ uten dato", "% støpt"];
+  const ord = (n) => { const i = TYPE_ORDER.indexOf(n); return i < 0 ? 99 : i; };
+  const byType = groupBy(rows, (r) => r.type);
+  sheets.push(["Per konstruksjon", [head("Konstruksjon"), ...[...byType.keys()].sort((a, b) => ord(a) - ord(b) || natural(a, b)).map((k) => statRow(k, byType.get(k))), statRow("Sum", rows)]]);
+  const byPk = groupBy(rows, (r) => r.pk);
+  sheets.push(["Per PK-kode", [head("PK-kode"), ...pkKeys().map((k) => statRow(k === NONE ? "Uten PK-kode" : k, byPk.get(k))), statRow("Sum", rows)]]);
+  if (monthTable && monthTable.months.length) {
+    const { pks, months, cell } = monthTable;
+    const basis = el("monthBasis").value === "bill" ? "Avregning" : "Støpe dato";
+    sheets.push(["Avregning per måned", [
+      [`m³ per måned etter ${basis}`], [],
+      ["Måned", ...pks.map((p) => (p === NONE ? "Uten PK" : p)), "Sum m³"],
+      ...[...months].reverse().map((m) => { const vals = pks.map((p) => r1(cell.get(m + "|" + p) || 0)); return [monthName(m), ...vals, r1(vals.reduce((a, b) => a + b, 0))]; }),
+      ["Sum", ...pks.map((p) => r1(months.reduce((a, m) => a + (cell.get(m + "|" + p) || 0), 0))), r1(months.reduce((a, m) => a + pks.reduce((b, p) => b + (cell.get(m + "|" + p) || 0), 0), 0))],
+    ]]);
+  }
+  const t14 = addDays(t, 14);
+  const next = rows.filter((r) => r.status === "planlagt" && r.cast >= t && r.cast <= t14).sort((a, b) => a.cast - b.cast);
+  sheets.push(["Neste støp", [["Dato", "Konstruksjon", "PK-kode", "m³"], ...next.map((r) => [xDate(r.cast), r.type, r.pk === NONE ? "" : r.pk, r1(r.vol)])]]);
+  sheets.push(["Elementer", [
+    ["Konstruksjon", "Type (modell)", "PK-kode", "Status", "Støpe dato", "Avregning", "Planlagt start", "Planlagt slutt", "m³"],
+    ...rows.map((r) => [r.type, r.tname || "", r.pk === NONE ? "" : r.pk, SNAME[r.status], xDate(r.cast), r.billRaw && r.billRaw !== NONE ? r.billRaw : "", xDate(r.pStart), xDate(r.pEnd), Math.round(r.vol * 1000) / 1000]),
+  ]]);
+  return sheets;
+}
+async function exportExcel() {
+  const b = el("xlsxBtn"); b.disabled = true; setExportInfo("Lager Excel …");
+  try {
+    await loadScript(LIBS.xlsx);
+    const wb = XLSX.utils.book_new();
+    for (const [name, aoa] of exportSheets()) {
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      // Kolonnebredder etter innhold
+      const w = []; aoa.forEach((row) => row.forEach((c, i) => { w[i] = Math.min(45, Math.max(w[i] || 8, String(c ?? "").length + 2)); }));
+      ws["!cols"] = w.map((wch) => ({ wch }));
+      XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
+    }
+    XLSX.writeFile(wb, exportBase() + ".xlsx");
+    setExportInfo("Excel lastet ned.");
+  } catch (e) { setExportInfo("Excel feilet: " + (e.message || e)); }
+  finally { b.disabled = false; }
+}
+async function exportPdf() {
+  const b = el("pdfBtn"); b.disabled = true; setExportInfo("Lager PDF …");
+  const root = el("report");
+  try {
+    await loadScript(LIBS.h2c); await loadScript(LIBS.jspdf);
+    document.body.classList.add("exporting");
+    el("printStamp").textContent = `Eksportert ${fmtDate(new Date())} kl. ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
+    const canvas = await html2canvas(root, { scale: 2, backgroundColor: "#f3f4f7", ignoreElements: (n) => n.classList && n.classList.contains("noprint") });
+    const pdf = new window.jspdf.jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const M = 10, PW = 210 - 2 * M, PH = 297 - 2 * M;
+    const pxPerMm = canvas.width / PW, pageH = Math.floor(PH * pxPerMm), k = canvas.width / root.offsetWidth;
+    // Sideskift bare mellom kort
+    const top0 = root.getBoundingClientRect().top;
+    const cuts = [...root.querySelectorAll("header, .card:not(.noprint)")].map((n) => Math.round((n.getBoundingClientRect().bottom - top0 + 6) * k)).sort((a, b) => a - b);
+    let y = 0, page = 0;
+    while (y < canvas.height - 2) {
+      let end = Math.min(canvas.height, y + pageH);
+      if (end < canvas.height) { const c = cuts.filter((v) => v > y + 50 && v <= end); if (c.length) end = c[c.length - 1]; }
+      const part = document.createElement("canvas"); part.width = canvas.width; part.height = end - y;
+      part.getContext("2d").drawImage(canvas, 0, y, canvas.width, end - y, 0, 0, canvas.width, end - y);
+      if (page++) pdf.addPage();
+      pdf.addImage(part.toDataURL("image/jpeg", 0.92), "JPEG", M, M, PW, (end - y) / pxPerMm);
+      pdf.setFontSize(8); pdf.setTextColor(120); pdf.text(`Side ${page}`, 210 - M, 297 - 4, { align: "right" });
+      y = end;
+    }
+    pdf.save(exportBase() + ".pdf");
+    setExportInfo(`PDF lastet ned (${page} side${page > 1 ? "r" : ""}).`);
+  } catch (e) { setExportInfo("PDF feilet: " + (e.message || e)); }
+  finally { document.body.classList.remove("exporting"); b.disabled = false; }
+}
+
 // ---------- oppstart ----------
 async function init() {
   try { const c = localStorage.getItem("tbd:cap"); if (c) el("cap").value = c; } catch (_) { /* ingen lagring */ }
   el("cap").addEventListener("input", () => { try { localStorage.setItem("tbd:cap", el("cap").value); } catch (_) { /* ingen lagring */ } renderWeeks(); });
   el("reload").addEventListener("click", renderAll);
   el("csvBtn").addEventListener("click", downloadMonthsCsv);
+  el("xlsxBtn").addEventListener("click", exportExcel);
+  el("pdfBtn").addEventListener("click", exportPdf);
   el("monthBasis").addEventListener("change", () => { el("monthBasis").dataset.touched = "1"; renderMonths(); });
   if (typeof TrimbleConnectWorkspace !== "undefined" && window.parent !== window) {
     try {
@@ -485,7 +616,7 @@ async function init() {
         if (event === "extension.command") renderAll(); // menyvalget klikket
       }, 30000);
       await api.ui.setMenu({ title: "Dashbord", icon: new URL("icon.svg", location.href).href, command: MENU_CMD });
-      try { await api.ui.setActiveMenuItem(MENU_CMD); } catch (_) { /* valgfritt */ }
+      // Ikke setActiveMenuItem ved oppstart: da hopper Trimble hit når prosjektet åpnes (i stedet for Explorer)
       try { project = await api.project.getCurrentProject(); } catch (_) { try { project = await api.project.getProject(); } catch (_) { /* uten prosjektinfo */ } }
       if (project && project.name) el("title").textContent = "TB Dashbord – " + project.name;
     } catch (err) {

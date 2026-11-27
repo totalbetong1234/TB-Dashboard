@@ -71,6 +71,9 @@ tr.sum td { font-weight: 700; border-top: 1px solid var(--border); }
 .muted { color: var(--muted); }
 [hidden] { display: none !important; }
 @media (max-width: 560px) { .prow.wide { grid-template-columns: 90px 1fr; } .prow.wide .pct { grid-column: 1 / -1; text-align: left; } }
+.stamp { display: none; }
+body.exporting .stamp { display: block; }
+body.exporting .noprint { visibility: hidden; }
 pre.diag { background: #f7f8fa; border: 1px solid var(--border); border-radius: 4px; padding: 8px; font-size: 11px; white-space: pre-wrap; user-select: text; margin: 8px 0 0; }
 .placeholder { color: var(--muted); font-size: 12px; border: 1px dashed var(--border); border-radius: 4px; padding: 14px; text-align: center; }
 .empty { color: var(--muted); font-size: 12px; }

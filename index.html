@@ -8,16 +8,21 @@
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
 </head>
 <body>
+ <div id="report">
   <header>
     <img src="icon.svg" alt="">
     <div>
       <h1 id="title">TB Dashbord</h1>
       <div class="sub" id="sub">Kobler til Trimble Connect …</div>
+      <div class="sub stamp" id="printStamp"></div>
     </div>
     <span class="badge" id="srcBadge">Eksempeldata</span>
-    <span class="sub">v0.3.1</span>
+    <span class="sub noprint">v0.4.0</span>
     <div class="spacer"></div>
-    <button id="reload" title="Les dataene på nytt">Oppdater</button>
+    <span class="sub noprint" id="exportInfo"></span>
+    <button id="xlsxBtn" class="noprint" title="Last ned alle tabellene som Excel (flere ark)">Excel</button>
+    <button id="pdfBtn" class="noprint" title="Last ned dashbordet som PDF (A4)">PDF</button>
+    <button id="reload" class="noprint" title="Les dataene på nytt">Oppdater</button>
   </header>
   <div class="notice" id="notice" hidden></div>
 
@@ -38,7 +43,7 @@
         <label>Kapasitet m³/uke <input type="number" id="cap" min="0" step="10" placeholder="–"></label>
       </div>
       <div class="chartwrap" id="wkWrap"></div>
-      <details><summary>Vis som tabell</summary><div id="wkTable"></div></details>
+      <details class="noprint"><summary>Vis som tabell</summary><div id="wkTable"></div></details>
     </section>
 
     <!-- Neste støp -->
@@ -71,7 +76,7 @@
       <div class="tools" style="margin-bottom:6px">
         <label>Måned etter <select id="monthBasis"><option value="bill">Avregning</option><option value="cast">Støpe dato</option></select></label>
         <span id="monthNote"></span>
-        <div class="spacer"></div><button id="csvBtn">Last ned CSV</button>
+        <div class="spacer"></div><button id="csvBtn" class="noprint">Last ned CSV</button>
       </div>
       <div id="monthTable"></div>
     </section>
@@ -97,15 +102,16 @@
     </section>
 
     <!-- Forslag til flere kort -->
-    <section class="card span4"><h2>Bestillinger</h2><div class="desc">Forslag – innhold avtales</div><div class="placeholder">Betong og armering bestilt mot behov per uke</div></section>
-    <section class="card span4"><h2>Bemanning mot plan</h2><div class="desc">Forslag – innhold avtales</div><div class="placeholder">Timer/mannskap per uke mot m³ som skal støpes</div></section>
-    <section class="card span4"><h2>Åpne saker</h2><div class="desc">Forslag – innhold avtales</div><div class="placeholder">ToDo og BCF-saker i prosjektet</div></section>
+    <section class="card span4 noprint"><h2>Bestillinger</h2><div class="desc">Forslag – innhold avtales</div><div class="placeholder">Betong og armering bestilt mot behov per uke</div></section>
+    <section class="card span4 noprint"><h2>Bemanning mot plan</h2><div class="desc">Forslag – innhold avtales</div><div class="placeholder">Timer/mannskap per uke mot m³ som skal støpes</div></section>
+    <section class="card span4 noprint"><h2>Åpne saker</h2><div class="desc">Forslag – innhold avtales</div><div class="placeholder">ToDo og BCF-saker i prosjektet</div></section>
 
-    <section class="card span12">
+    <section class="card span12 noprint">
       <details id="diagBox"><summary>Diagnose – hvor kommer tallene fra?</summary><pre class="diag" id="diagOut"></pre></details>
     </section>
   </div>
 
+ </div>
   <script src="app.js"></script>
 </body>
 </html>

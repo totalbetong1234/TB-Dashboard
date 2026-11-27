@@ -32,6 +32,10 @@ Ingen data sendes ut av Trimble Connect.
 
 ## Versjoner
 - v0.1.0 – første forslag.
+- v0.4.0 – eksport, pluss diagnose (v0.3.1) og ingen hopp til fanen når prosjektet åpnes (v0.3.2).
+  - **Excel:** arkene Oppsummering, Per uke, Per konstruksjon, Per PK-kode, Avregning per måned, Neste støp og Elementer. Passer som historikk ved hver avregning.
+  - **PDF:** et bilde av dashbordet på A4, uten knapper og forslagskort, med sideskift mellom kortene. Teksten i PDF-en er et bilde og kan ikke søkes i.
+  - Filnavnet blir `<Prosjekt>_Dashbord_<ÅÅÅÅ-MM-DD>`. Bibliotekene hentes fra cdnjs når du trykker på knappen: SheetJS 0.18.5, html2canvas 1.4.1 og jsPDF 2.5.1.
 - v0.3.0 – bruker bare settene prosjektet allerede har.
   - «Støpt per måned per PK-kode» kan vises etter feltet **Avregning** (standard når feltet finnes) eller etter Støpe dato. Avregning tåler månedsnavn som «Feb 26» og «27 Januar».
   - «Plan mot faktisk» og det hvite feltet for planlagt periode vises bare når prosjektet har planlagte datoer. Ellers viser det fjerde nøkkeltallet «Uten støpedato».
