@@ -372,16 +372,15 @@ function renderPk() {
 let monthTable = null;
 function renderMonths() {
   // Grunnlag: feltet Avregning (måned) hvis prosjektet har det, ellers måneden i Støpe dato
+  // Krister 2026-12-01: bare Støpe dato – det som er støpt i hver måned (Avregning-feltet brukes ikke)
   const sel = el("monthBasis");
-  sel.querySelector('option[value="bill"]').disabled = !hasBilling;
-  if (!hasBilling) sel.value = "cast";
-  else if (!sel.dataset.touched) sel.value = "bill";
-  const byBill = sel.value === "bill";
+  sel.value = "cast";
+  const byBill = false;
   const monthOf = (r) => (byBill ? r.bill : monthKey(r.cast));
   const cast = byBill ? rows.filter((r) => r.bill) : rows.filter((r) => r.status === "stopt");
   el("monthDesc").textContent = byBill
     ? "m³ etter feltet Avregning – grunnlag for avregning."
-    : "m³ etter måneden i Støpe dato – grunnlag for avregning.";
+    : "m³ støpt per måned etter Støpe dato (til og med i dag), fordelt på PK-kode.";
   const missing = byBill ? rows.filter((r) => r.status === "stopt" && !r.bill) : [];
   el("monthNote").textContent = missing.length ? `${nf1.format(sum(missing))} m³ (${missing.length} stk) er støpt, men har ikke Avregning.` : "";
   const pks = [...new Set(cast.map((r) => r.pk))].sort((a, b) => (a === NONE) - (b === NONE) || natural(a, b));
@@ -536,9 +535,8 @@ function exportSheets() {
   sheets.push(["Per PK-kode", [head("PK-kode"), ...pkKeys().map((k) => statRow(k === NONE ? "Uten PK-kode" : k, byPk.get(k))), statRow("Sum", rows)]]);
   if (monthTable && monthTable.months.length) {
     const { pks, months, cell } = monthTable;
-    const basis = el("monthBasis").value === "bill" ? "Avregning" : "Støpe dato";
-    sheets.push(["Avregning per måned", [
-      [`m³ per måned etter ${basis}`], [],
+    sheets.push(["Støpt per måned", [
+      ["m³ støpt per måned etter Støpe dato, fordelt på PK-kode"], [],
       ["Måned", ...pks.map((p) => (p === NONE ? "Uten PK" : p)), "Sum m³"],
       ...[...months].reverse().map((m) => { const vals = pks.map((p) => r1(cell.get(m + "|" + p) || 0)); return [monthName(m), ...vals, r1(vals.reduce((a, b) => a + b, 0))]; }),
       ["Sum", ...pks.map((p) => r1(months.reduce((a, m) => a + (cell.get(m + "|" + p) || 0), 0))), r1(months.reduce((a, m) => a + pks.reduce((b, p) => b + (cell.get(m + "|" + p) || 0), 0), 0))],

@@ -32,6 +32,7 @@ Ingen data sendes ut av Trimble Connect.
 
 ## Versjoner
 - v0.1.0 – første forslag.
+- v0.4.1 – «Støpt per måned per PK-kode» bruker bare **Støpe dato**: det som er støpt i hver måned, til og med i dag. Feltet Avregning brukes ikke lenger. Excel-arket heter nå «Støpt per måned».
 - v0.4.0 – eksport, pluss diagnose (v0.3.1) og ingen hopp til fanen når prosjektet åpnes (v0.3.2).
   - **Excel:** arkene Oppsummering, Per uke, Per konstruksjon, Per PK-kode, Avregning per måned, Neste støp og Elementer. Passer som historikk ved hver avregning.
   - **PDF:** et bilde av dashbordet på A4, uten knapper og forslagskort, med sideskift mellom kortene. Teksten i PDF-en er et bilde og kan ikke søkes i.
